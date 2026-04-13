@@ -1,0 +1,16 @@
+{
+  "description": "expert-panel plugin hooks",
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/scripts/append-metrics.sh",
+            "description": "Append per-run metrics from the latest /tmp/expert-panel/<run-id>/run-meta.json to ~/.claude/ideate/metrics.jsonl"
+          }
+        ]
+      }
+    ]
+  }
+}
