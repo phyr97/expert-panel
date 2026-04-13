@@ -1,0 +1,8 @@
+{
+  "name": "expert-panel",
+  "version": "0.1.0",
+  "description": "Structured ideation panels with dynamic personas, critic, and synthesizer. Run /ideate on any open decision question.",
+  "author": { "name": "mats" },
+  "license": "MIT",
+  "keywords": ["ideation", "brainstorming", "multi-agent", "decision-support", "expert-panel"]
+}
