@@ -1,24 +1,31 @@
 # expert-panel
 
-A Claude Code plugin that turns any open decision or ideation question into a defensible recommendation by running a structured multi-agent panel: dynamic personas + devil's advocate + synthesizer.
+A Claude Code plugin that turns any open decision or ideation question into a defensible recommendation. Runs a structured multi-agent panel: dynamic personas, a devil's advocate, and a synthesizer that produces a top pick with explicit trade-offs.
 
 ## Why
 
-A single-shot LLM answer is a single-perspective answer. The research (Chen et al. 2025, MindStudio, Google Co-Scientist, MAD, etc.) shows that multi-perspective panels with heterogeneous proposers, a critic, and an explicit synthesizer produce measurably better ideation and decision support, especially when the problem is unclear or has competing constraints.
+A single-shot LLM answer is a single-perspective answer. Panels with heterogeneous proposers, a dedicated critic, and an explicit synthesizer produce clearer recommendations, especially when the problem is unclear or has competing constraints.
 
 ## Installation
+
+### From marketplace
+
+```
+/plugin marketplace add phyr97/phyr97-marketplace
+/plugin install expert-panel@phyr97
+```
 
 ### Local development
 
 ```bash
-claude --plugin-dir /Users/mats/projects/private/plugins/expert-panel
+claude --plugin-dir /path/to/expert-panel
 ```
 
 Use `/reload-plugins` inside a session after edits.
 
 ### Recommended: permissions
 
-Claude Code has known issues with bypass-permissions for subagents ([#29110](https://github.com/anthropics/claude-code/issues/29110), [#24073](https://github.com/anthropics/claude-code/issues/24073)). Add to `~/.claude/settings.json`:
+Subagents may need explicit tool permissions. Add to `~/.claude/settings.json`:
 
 ```json
 {
@@ -28,11 +35,9 @@ Claude Code has known issues with bypass-permissions for subagents ([#29110](htt
 }
 ```
 
-This ensures the critic can verify factual claims when `--verify` is active.
+This lets the critic verify factual claims when `--verify` is active.
 
 ## Usage
-
-### Basic
 
 ```
 /ideate "should we use Redis or Memcached as session store"
@@ -51,16 +56,16 @@ Runs the default `standard` mode: 4 proposers, 2 rounds, critic, synthesizer.
 
 ### Individual levers
 
-| Flag | Effect | Evidence |
-|---|---|---|
-| `--step-back` | Abstraction pre-phase before Round 1 | Zheng et al. arXiv 2310.06117 |
-| `--interactive` | Pause after Round 1 for user direction | Review arXiv 2503.00946 |
-| `--verify` | Critic uses CoVe for factual verification | Dhuliawala et al. ACL 2024 |
-| `--monitor-diversity` | LLM-as-judge diversity check, auto-retry | Moon et al. 2025 |
-| `--elo` | Pairwise Elo tournament synthesis | Google Co-Scientist |
-| `--evolve` | Mutate top-2 proposals with cross-pollination | Google Co-Scientist |
-| `--plan` | Add rough implementation plan after synthesis | (scope extension) |
-| `--debate` | Teams mode instead of subagents (experimental) | Anthropic Teams docs |
+| Flag | Effect |
+|---|---|
+| `--step-back` | Abstraction pre-phase before Round 1 |
+| `--interactive` | Pause after Round 1 for user direction |
+| `--verify` | Critic verifies factual claims with tool use |
+| `--monitor-diversity` | Checks persona outputs for redundancy, retries if too similar |
+| `--elo` | Pairwise tournament synthesis instead of one-shot |
+| `--evolve` | Mutate the top proposals with cross-pollination |
+| `--plan` | Add a rough implementation plan after synthesis |
+| `--debate` | Teams mode instead of subagents (experimental) |
 
 ### Configuration
 
@@ -73,40 +78,30 @@ Runs the default `standard` mode: 4 proposers, 2 rounds, critic, synthesizer.
 
 ## Output
 
-### Terminal
+**Terminal**: top recommendation, 2-3 alternatives with their conditions, top 3 risks, plus the path to the full report.
 
-A concise summary: top recommendation, 2-3 alternatives with their conditions, top 3 risks, plus the path to the full report.
+**Markdown report** at `~/.claude/ideate/YYYY-MM-DD-HHmm-<slug>.md`: full synthesis, persona details, aggregated arguments, critique highlights, optional sections (plan, evolution, elo).
 
-### Markdown report
-
-`~/.claude/ideate/YYYY-MM-DD-HHmm-<slug>.md` contains the full synthesis, persona-generation rationale, aggregated arguments, critique highlights, and optional plan/evolution/elo sections.
-
-### Metrics
-
-`~/.claude/ideate/metrics.jsonl` appends one JSON line per run with mode, flags, personas, duration, token estimate. Useful for long-term analysis and tuning.
+**Metrics** at `~/.claude/ideate/metrics.jsonl`: one JSON line per run for later analysis.
 
 ## Architecture
 
-Single Skill (`skills/expert-panel/SKILL.md`) orchestrating subagents from `agents/`:
+Single orchestrator skill plus a set of subagents:
 
-- `ep-persona`: proposer (spawned once per persona per round)
-- `ep-critic`: devil's advocate (steelman or CoVe)
-- `ep-synthesizer`: recommendation + alternatives (one-shot or Elo)
-- `ep-abstracter`: optional, step-back pre-phase
-- `ep-evolver`: optional, mutate top proposals
+- `ep-persona`: proposer (one per persona per round)
+- `ep-critic`: devil's advocate
+- `ep-synthesizer`: recommendation plus alternatives
+- `ep-abstracter`: optional, step-back phase
+- `ep-evolver`: optional, mutates top proposals
 - `ep-planner`: optional, rough plan
-
-References in `skills/expert-panel/references/` contain persona heuristics, prompt templates, output format, and cost estimator.
-
-Design doc: see `/Users/mats/projects/private/moindev/ai-ideation/DESIGN.md`.
 
 ## Limitations
 
-1. Model heterogeneity limited to sonnet/opus within Claude. No Cross-Vendor in V1 (GPT/Gemini).
-2. No temperature control per subagent. Diversity enforced via prompt (Verbalized Sampling).
-3. Teams mode is experimental; falls back to subagents without `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1`.
-4. Cost estimator is best-effort; no live token counting available from the skill.
-5. Diversity monitoring uses LLM-as-judge, not embeddings (embedding services not bundled).
+1. Model mix limited to Claude's sonnet and opus. No external model vendors.
+2. No temperature control per subagent. Diversity is enforced via prompt only.
+3. Teams mode is experimental; falls back to subagents when `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1` is not set.
+4. Cost estimator is best-effort. Live token counting is not available inside the skill.
+5. Diversity monitoring uses an LLM judge, not embeddings.
 
 ## License
 
