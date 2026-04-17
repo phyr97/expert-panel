@@ -4,6 +4,7 @@ description: Step-Back pre-phase agent. Abstracts the problem to higher-level co
 tools:
   - Read
   - Grep
+  - Write
 model: opus
 ---
 

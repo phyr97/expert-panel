@@ -3,6 +3,7 @@ name: ep-synthesizer
 description: Synthesizer in the expert panel. Reads all proposer outputs and the critique; produces the final recommendation with explicit trade-offs and rejected alternatives. Supports one-shot synthesis (default) and pairwise Elo tournament (when --elo is passed).
 tools:
   - Read
+  - Write
 model: opus
 ---
 

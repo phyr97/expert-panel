@@ -4,6 +4,7 @@ description: Proposer in the expert panel. Generates ideas from a specific perso
 tools:
   - Read
   - Grep
+  - Write
 model: sonnet
 ---
 

@@ -11,4 +11,3 @@ Load and follow the $expert-panel:expert-panel skill.
 - Working directory: !`pwd`
 - Plugin root: ${CLAUDE_PLUGIN_ROOT}
 - Current date: !`date +%Y-%m-%d`
-- Teams available: !`if [ "$CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS" = "1" ]; then echo yes; else echo no; fi`

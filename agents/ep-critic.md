@@ -6,6 +6,7 @@ tools:
   - Grep
   - WebSearch
   - WebFetch
+  - Write
 model: opus
 ---
 

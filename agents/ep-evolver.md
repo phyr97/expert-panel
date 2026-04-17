@@ -3,6 +3,7 @@ name: ep-evolver
 description: Evolution agent in the expert panel. Given the top-2 proposals from the synthesis, mutates them by combining elements from other proposals or fixing individual weaknesses.
 tools:
   - Read
+  - Write
 model: opus
 ---
 

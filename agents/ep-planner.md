@@ -1,7 +1,9 @@
 ---
 name: ep-planner
 description: Rough implementation plan agent in the expert panel. Given the final recommendation, produces 3-8 high-level steps with rough timing and dependencies. Not a detailed implementation plan.
-tools: []
+tools:
+  - Read
+  - Write
 model: sonnet
 ---
 

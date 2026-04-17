@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.1.1 (2026-04-17)
+
+### Fixes
+- All agents can now write their output files (Write tool was missing from every agent's tools list; ep-planner had empty tools)
+- Removed inline-bash env-var check from commands/ideate.md that tripped Claude Code permission checks
+
 ## v0.1.0 (2026-04-13)
 
 Initial release.
