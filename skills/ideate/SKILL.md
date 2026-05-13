@@ -1,7 +1,8 @@
 ---
-name: expert-panel
-description: Use when user asks an open-ended decision or ideation question ("should we X vs Y?", "ideas for Z", "help me think through T"). Invokes /ideate to run a structured panel with dynamic personas, critic, and synthesizer. Do NOT auto-activate; suggest /ideate only when the topic clearly calls for multi-perspective ideation.
-version: 0.1.0
+name: ideate
+description: Run a structured expert panel to turn an open question into a defensible recommendation with explicit trade-offs. Use when user faces an open decision (X vs Y), brainstorming need, or wants multi-perspective analysis.
+version: 0.1.2
+argument-hint: '[--mode quick|standard|thorough|max] [flags] "<problem>"'
 disable-model-invocation: true
 allowed-tools: Read, Write, Edit, Bash, Glob, Grep, AskUserQuestion, Agent
 ---
