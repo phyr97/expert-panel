@@ -28,13 +28,17 @@ Fuer einen Lauf mit Flags:
 ```
 tokens = personas_gen
        + (step_back ? abstracter : 0)
-       + agents × rounds × persona_per_call
-       + (monitor_diversity ? judge : 0) × (retry ? 2 : 1)
+       + agents × persona_r1
+       + (rounds >= 2 ? judge : 0)                       # diversity check, always-on for adaptive break
+       + (monitor_diversity AND retry_triggered ? agents × persona_r1 : 0)
+       + (rounds >= 2 AND NOT r2_skipped ? agents × persona_r2 : 0)
        + critic_default × (verify ? 2 : 1)
        + synthesizer_default × (elo ? C(agents,2) : 1)
        + (evolve ? evolver + resynth : 0)
        + (plan ? planner : 0)
 ```
+
+Adaptive Break (default ON): when the diversity score >= 8 after R1, R2 is skipped entirely. Saves `agents × persona_r2` tokens (~20-30k). Override with `--no-adaptive-break`.
 
 Wo:
 - `personas_gen` = 3k

@@ -1,7 +1,7 @@
 ---
 name: ideate
 description: Run a structured expert panel to turn an open question into a defensible recommendation with explicit trade-offs. Use when user faces an open decision (X vs Y), brainstorming need, or wants multi-perspective analysis.
-version: 0.1.3
+version: 0.1.4
 argument-hint: '[--mode quick|standard|thorough|max] [flags] "<problem>"'
 disable-model-invocation: true
 allowed-tools: Read, Write, Edit, Bash, Glob, Grep, AskUserQuestion, Agent
@@ -24,16 +24,17 @@ Announce at start: "Running expert-panel ideation (/ideate)."
 6. Generate personas (meta-prompt to Claude, parse JSON)
 7. [Optional --step-back] Spawn ep-abstracter
 8. Spawn Round 1 ep-persona agents (parallel, N instances)
-9. [Optional --monitor-diversity] LLM-as-judge check, retry Round 1 if needed
+9. Diversity check (when rounds >= 2): score 1-10. Adaptive Break skips R2 if score >= 8 (unless --no-adaptive-break). Retry R1 once if score < 6 and --monitor-diversity set.
 10. [Optional --interactive] Show Round 1 outputs, ask user for direction
-11. Spawn Round 2 ep-persona agents (parallel, N instances) — if rounds >= 2
+11. Spawn Round 2 ep-persona agents (parallel, N instances) — if rounds >= 2 AND not skipped by Adaptive Break
 12. Spawn ep-critic (default steelman, or CoVe if --verify)
 13. Spawn ep-synthesizer (default one-shot, or Elo if --elo)
 14. [Optional --evolve] Spawn ep-evolver, then re-spawn synthesizer
 15. [Optional --plan] Spawn ep-planner
 16. Write persistent report to ~/.claude/ideate/<run-id>.md
 17. Print terminal summary
-18. (Stop hook appends to metrics.jsonl automatically)
+18. Post-run rating (AskUserQuestion: quality_rating 1-5 + accepted)
+19. (Stop hook appends to metrics.jsonl automatically)
 ```
 
 Load `references/persona-heuristics.md` before step 6.
@@ -52,6 +53,7 @@ Load `references/cost-estimator.md` before step 3.
 Flags you must recognize:
 - `--mode {quick|standard|thorough|max}` — preset (default: standard)
 - `--step-back`, `--interactive`, `--verify`, `--monitor-diversity`, `--elo`, `--evolve`, `--plan`, `--debate`
+- `--no-adaptive-break` — disable the diversity-driven R2 skip (R2 then always runs when rounds >= 2)
 - `--rounds N` (default 2, range 1-3)
 - `--agents N` (default 4, range 3-5)
 - `--estimate` (dry-run, no execution)
@@ -89,12 +91,14 @@ Build a breakdown:
 - Persona generation: 1 call (sonnet), ~3k tokens
 - [if --step-back] Abstracter: 1 call (opus), ~6k tokens
 - Round 1 proposers: {agents} calls (sonnet), ~{agents × 4}k tokens
-- [if rounds >= 2] Round 2 proposers: {agents} calls (sonnet), ~{agents × 6}k tokens
-- [if --monitor-diversity] Judge: 1 call (sonnet), ~3k tokens (+ retry option)
+- [if rounds >= 2] Diversity judge (Adaptive Break + monitor): 1 call (sonnet), ~3k tokens
+- [if rounds >= 2] Round 2 proposers (may be skipped by Adaptive Break): {agents} calls (sonnet), ~{agents × 6}k tokens
 - Critic: 1 call (opus), ~{verify ? 20 : 15}k tokens
 - Synthesizer: {elo ? C(agents,2) : 1} calls (opus), ~{elo ? C(agents,2) × 15 : 20}k tokens
 - [if --evolve] Evolver + re-synth: 2 calls (opus), ~30k tokens
 - [if --plan] Planner: 1 call (sonnet), ~5k tokens
+
+When showing the total, also show "with Adaptive Break (-{agents × 6}k tokens if R1 highly diverse)" as a possible reduction. The actual R2-skip only triggers post-R1.
 
 Sum totals. Print:
 ```
@@ -114,7 +118,30 @@ Run-id format: `YYYY-MM-DD-HHmm-<slug>` per `references/output-format.md`. Use B
 
 Create `/tmp/expert-panel/<run-id>/` via Bash `mkdir -p`.
 
-Write initial `run-meta.json` with flags, run-id, problem text, start-timestamp.
+Write initial `run-meta.json` with this schema (schema_version 2):
+
+```json
+{
+  "schema_version": 2,
+  "run_id": "<run-id>",
+  "problem_short": "<first 200 chars of problem>",
+  "mode": "<quick|standard|thorough|max>",
+  "flags": ["--mode thorough", "--plan", ...],
+  "agents": 4,
+  "rounds": 2,
+  "step_back": false,
+  "verify": false,
+  "monitor_diversity": false,
+  "elo": false,
+  "evolve": false,
+  "plan": false,
+  "interactive": false,
+  "started_at": "<ISO 8601>",
+  "started_at_unix": <epoch seconds from `date +%s`>
+}
+```
+
+Outcome fields (`ended_at`, `ended_at_unix`, `wall_clock_seconds`, `quality_rating`, `accepted`, `rating_note`, `top_recommendation`, `diversity_score_r1`, `r2_skipped`, `agent_calls`) are added in step 17 and intermediate steps. Always overwrite the same file, never append.
 
 ### 5. Generate personas
 
@@ -153,9 +180,9 @@ Agent N: subagent_type: "ep-persona", prompt: <round-1 template filled for perso
 
 Each returns `DONE|<path>`. Verify all N files exist.
 
-### 8. Optional diversity monitor
+### 8. Diversity check and Adaptive Break
 
-If `--monitor-diversity`:
+Always run this check when `rounds >= 2` (cost: ~3k tokens, 1 sonnet call). The check feeds two decisions: optional R1-retry (controlled by `--monitor-diversity`) and Adaptive Break of R2 (controlled by `--no-adaptive-break`).
 
 Prompt Claude (as orchestrator, not via Agent tool) with:
 
@@ -165,14 +192,22 @@ Prompt Claude (as orchestrator, not via Agent tool) with:
 
 Gib nur eine Zahl 1-10 und einen Satz Begruendung zurueck, nichts anderes."
 
-Parse the first integer from the response. If < 6 AND retry count == 0:
-- Increment retry count
-- Re-run Round 1 with an appended instruction to each persona: "Vorige Runde war zu homogen. Weiche bewusst von anderen Perspektiven ab, finde Ansaetze die keiner anderen Persona einfallen wuerden."
-- After re-run, do NOT re-check diversity (at most 1 retry)
+Parse the first integer (`diversity_score_r1`). Write it to `run-meta.json`. Then apply the decision tree:
 
-If < 6 AND retry count > 0: log warning in report metadata ("diversity-warning: <score>") but continue.
+**Branch A — Score >= 8 (high diversity, R1 covers the space):**
+- If `--no-adaptive-break` is NOT set → **skip Round 2 entirely** (Adaptive Break). Write `r2_skipped: true`, `r2_skip_reason: "adaptive_break_high_diversity"` to run-meta.json. Jump to step 11 (critic).
+- If `--no-adaptive-break` IS set → proceed to R2 anyway.
+- Rationale: Liang et al. EMNLP 2024 — once outputs are diverse enough, longer debates often homogenize them.
 
-If >= 6: proceed normally.
+**Branch B — Score < 6 (too homogeneous):**
+- If `--monitor-diversity` AND retry count == 0 → increment retry, re-run Round 1 with appended instruction: "Vorige Runde war zu homogen. Weiche bewusst von anderen Perspektiven ab, finde Ansaetze die keiner anderen Persona einfallen wuerden." After re-run, do NOT re-check diversity. Proceed to R2.
+- If `--monitor-diversity` AND retry count > 0 → log warning (`diversity_warning: <score>`), proceed to R2.
+- If `--monitor-diversity` NOT set → log warning, proceed to R2.
+
+**Branch C — Score 6-7 (moderate diversity):**
+- Proceed to R2 normally. This is the typical case.
+
+Skip the entire check (and Adaptive Break) when `rounds < 2` — there is no R2 to break out of.
 
 ### 9. Optional interactive checkpoint
 
@@ -196,7 +231,7 @@ Note: this checkpoint is a no-op on token cost; it just restructures the remaini
 
 ### 10. Round 2 (parallel reactive)
 
-Only if rounds >= 2 (default yes). Spawn N agents in parallel, each receives their own Round 1 output AND all other Round 1 outputs as context.
+Only if `rounds >= 2` AND step 8 did not trigger Adaptive Break. Spawn N agents in parallel, each receives their own Round 1 output AND all other Round 1 outputs as context.
 
 ```
 Agent 1: subagent_type: "ep-persona", prompt: <round-2 template filled for persona 1>
@@ -243,6 +278,34 @@ Also write/append `~/.claude/ideate/metrics.jsonl` (the stop hook does this auto
 ### 16. Terminal output
 
 Print the Terminal Kurzform from `references/output-format.md`. Keep under 30 lines for readability.
+
+### 17. Post-Run Rating
+
+Right after the terminal output, capture user feedback for the metrics file. Use AskUserQuestion with TWO questions:
+
+Question 1: "Wie nuetzlich war dieser Run?"
+- "5 - sehr wertvoll, Entscheidung deutlich vorangebracht"
+- "4 - hilfreich, wuerde wiederholen"
+- "3 - okay, neutraler Wert"
+- "2 - duenn, viel Laerm fuer wenig Ertrag"
+- "1 - nichts gelernt, nicht wiederholen"
+
+Question 2: "Was passiert mit der Empfehlung?"
+- "Akzeptiert, 1:1 umgesetzt oder geplant"
+- "Modifiziert uebernommen"
+- "Verworfen"
+- "Noch offen"
+
+After both answers received, update `run-meta.json` (overwrite, do NOT append):
+- `ended_at`: ISO 8601 timestamp now
+- `ended_at_unix`: `date +%s`
+- `wall_clock_seconds`: `ended_at_unix - started_at_unix`
+- `quality_rating`: integer 1-5 parsed from question 1
+- `accepted`: one of `"yes"`, `"modified"`, `"no"`, `"pending"` mapped from question 2
+
+If the user picks "Other" or aborts the rating, write `quality_rating: null` and `accepted: null` — do not block the run completion.
+
+The Stop hook will then pick up the final run-meta.json and append to `metrics.jsonl`. With the idempotency fix, it will only append once per run_id.
 
 ## Max-tokens enforcement (if --max-tokens N set)
 

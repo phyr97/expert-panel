@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.1.4 (2026-05-13)
+
+### Features
+- **Schema v2 for `run-meta.json`.** Adds `schema_version`, `started_at_unix`, `ended_at_unix`, `wall_clock_seconds`, `quality_rating` (1-5), `accepted` (`yes` / `modified` / `no` / `pending`), `rating_note`, plus run-time fields `diversity_score_r1` and `r2_skipped`. Older entries in `metrics.jsonl` remain valid but lack these fields; downstream tooling should treat missing fields as `null`. The file is overwritten on every update, never appended to.
+- **Post-run rating.** After the terminal summary, the skill now asks two questions via `AskUserQuestion`: usefulness (1-5) and what happened to the recommendation (yes / modified / no / pending). Result lands in `run-meta.json` and gets picked up by the Stop hook. Lets the metrics file capture outcome data — the missing piece for "is the recommendation actually useful, not just generated".
+- **Adaptive Break R2 (default on).** When `rounds >= 2`, the diversity check now always runs (~3k tokens, was previously only on `--monitor-diversity`). If the score is >= 8, Round 2 is skipped entirely — Liang et al. EMNLP 2024 show that further debate often homogenizes already-diverse R1 outputs. Saves ~20-30k tokens on convergent problems. Override with `--no-adaptive-break`. The `--monitor-diversity` flag now controls only the R1-retry on low scores (< 6), not the diversity check itself.
+
+### Notes
+- The Adaptive Break change makes the diversity-judge a fixed cost of `standard`-mode at 2 rounds (~+3k tokens), but most runs will recover that and more from the saved R2.
+- `cost-estimator.md` updated with the new formula.
+- `output-format.md` Metadata block updated with the new fields.
+
 ## v0.1.3 (2026-05-13)
 
 ### Fixes

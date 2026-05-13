@@ -90,6 +90,11 @@ komprimiert vom Synthesizer}
 - Agent-Calls gesamt: N
 - Token-Estimate: ~X
 - Retry-Count bei Monitor-Diversity: N (wenn aktiv)
+- Diversity-Score R1: N/10 (wenn rounds >= 2)
+- R2 ausgelassen durch Adaptive Break: Ja/Nein (Begruendung wenn Ja)
+- Wall-Clock: Xs (started_at_unix → ended_at_unix)
+- Quality-Rating: N/5 (vom User nach dem Lauf)
+- Empfehlung akzeptiert: yes/modified/no/pending
 ```
 
 ## Run-ID Konvention
