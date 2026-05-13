@@ -1,7 +1,7 @@
 ---
 name: ideate
 description: Run a structured expert panel to turn an open question into a defensible recommendation with explicit trade-offs. Use when user faces an open decision (X vs Y), brainstorming need, or wants multi-perspective analysis.
-version: 0.1.2
+version: 0.1.3
 argument-hint: '[--mode quick|standard|thorough|max] [flags] "<problem>"'
 disable-model-invocation: true
 allowed-tools: Read, Write, Edit, Bash, Glob, Grep, AskUserQuestion, Agent

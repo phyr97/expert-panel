@@ -22,11 +22,27 @@ if [ ! -f "$META_FILE" ]; then
   exit 0
 fi
 
-# Append as single line (jq -c for compact)
+# Skip if this run_id is already the last entry in metrics.jsonl.
+# Without this, every Stop event re-appends the latest run-meta.json,
+# even for sessions that never invoked /ideate.
 if command -v jq >/dev/null 2>&1; then
+  CURRENT_ID=$(jq -r '.run_id // empty' "$META_FILE")
+  if [ -n "$CURRENT_ID" ] && [ -f "$METRICS_FILE" ]; then
+    LAST_ID=$(tail -n1 "$METRICS_FILE" | jq -r '.run_id // empty' 2>/dev/null || echo "")
+    if [ "$CURRENT_ID" = "$LAST_ID" ]; then
+      exit 0
+    fi
+  fi
   jq -c '.' "$META_FILE" >> "$METRICS_FILE"
 else
-  # Fallback: tr squash whitespace; works for well-formed JSON
+  # Fallback without jq: best-effort grep-based dedup on the last line.
+  CURRENT_ID=$(grep -o '"run_id"[[:space:]]*:[[:space:]]*"[^"]*"' "$META_FILE" | head -n1 || echo "")
+  if [ -n "$CURRENT_ID" ] && [ -f "$METRICS_FILE" ]; then
+    LAST_LINE=$(tail -n1 "$METRICS_FILE")
+    if echo "$LAST_LINE" | grep -qF "$CURRENT_ID"; then
+      exit 0
+    fi
+  fi
   tr -d '\n' < "$META_FILE" | sed 's/  */ /g' >> "$METRICS_FILE"
   echo "" >> "$METRICS_FILE"
 fi

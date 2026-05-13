@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.1.3 (2026-05-13)
+
+### Fixes
+- `scripts/append-metrics.sh` is now idempotent. Previously the Stop hook re-appended the latest `run-meta.json` on every session-end event, even sessions that never invoked `/ideate`. Result: `metrics.jsonl` had 1251 lines for only 3 unique runs. Fix: skip if `run_id` matches the last line in `metrics.jsonl`.
+- Verbalized Sampling in `ep-persona` was implemented as "generate N internally, output the most divergent" — that is Best-of-N selection with a divergence preference, NOT Verbalized Sampling. Best-of-N still collapses to a mode. The Round 1 persona prompt and `agents/ep-persona.md` now require explicit verbalization of the candidate set with probabilities and weighted-random sampling, per arXiv 2510.01171 (reported ~1.6-2.1× diversity gain in creative tasks). The sampling result is rendered as a `## Sampling` block at the top of the output file so the orchestrator can verify the mechanism ran. Round 2 is unchanged (reactive, not divergent).
+
 ## v0.1.2 (2026-05-13)
 
 ### Fixes

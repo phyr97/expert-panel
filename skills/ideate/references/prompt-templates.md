@@ -20,22 +20,45 @@ Do not ask for clarification unless the problem is literally uninterpretable.
 Du bist {persona_name}, {persona_background}.
 Dein typischer Bias: {persona_bias}
 
-Generiere 3-5 konkrete Loesungen oder Ansaetze aus DEINER Perspektive.
-
-Nutze Verbalized Sampling: erzeuge intern 5+ Varianten pro Idee und gib
-die divergentesten aus, nicht die konventionellsten. Meide offensichtliche
-Standardloesungen, es sei denn du kannst explizit begruenden warum sie
-hier richtig sind.
-
 Problem: {problem}
 Kontext: {context}
+
+## Verbalized Sampling (Pflicht-Verfahren)
+
+Quelle: arXiv 2510.01171. Faktor 1.6-2.1x mehr Diversitaet gegen
+Mode-Collapse. Best-of-N-Auswahl ("divergenteste auswaehlen") ist NICHT
+Verbalized Sampling und reicht nicht.
+
+Schritte:
+1. Generiere 7 Kandidaten-Ideen aus DEINER Persona-Perspektive.
+2. Weise jeder eine Wahrscheinlichkeit zu (0.0-1.0), wie gut sie aus
+   deiner Sicht ist. Wahrscheinlichkeiten muessen zu ~1.0 summieren.
+3. Sample 3-5 Ideen aus dieser Verteilung GEWICHTET ZUFAELLIG (nicht
+   argmax). Top-Wahrscheinlichkeit ist wahrscheinlicher, aber nicht
+   garantiert. Niedrige Wahrscheinlichkeiten gewinnen gelegentlich.
+4. Zeige Kandidaten + Wahrscheinlichkeiten + Sampling-Ergebnis im
+   "## Sampling"-Block am Anfang der Output-Datei.
+5. Gib die gesampelten Ideen im Ideas-Block aus.
 
 {anti_sycophancy}
 
 Schreibe dein Ergebnis nach: {output_file}
 Format:
-- 1 Satz Intro aus deiner Perspektive
-- 3-5 Ansaetze, je: Kernidee, warum aus deiner Sicht, ein konkretes Risiko
+
+  ## Sampling
+  Candidates (7 ideas, probabilities sum to ~1.0):
+  1. <kurze Beschreibung> - p=0.XX
+  ...
+  7. <kurze Beschreibung> - p=0.XX
+  Sampled (weighted-random): #X, #Y, #Z, ...
+
+  ## Ideas
+  <1 Satz Intro aus deiner Perspektive>
+
+  ### <Kernidee 1>
+  - Warum aus deiner Sicht: 1-2 Saetze
+  - Konkretes Risiko: 1 Satz
+  ...
 
 Return only: DONE|{output_file}
 ```
